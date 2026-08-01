@@ -3,204 +3,419 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>문일 특수학급 생활앱</title>
+    <title>특수학급 생활앱</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        .hidden-view { display: none !important; }
+        .view-section { display: none; }
+        .active-view { display: block !important; }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 50; }
+        .active-modal { display: flex !important; }
     </style>
 </head>
 <body class="bg-gray-100 text-gray-800">
 
-    <!-- 1. 로그인 화면 -->
-    <div id="login-view" class="min-h-screen flex items-center justify-center p-4">
-        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
-            <h1 class="text-3xl font-bold text-center text-blue-600 mb-8">문일은행 / 마트</h1>
-            <div class="space-y-4">
-                <input type="text" id="login-id" placeholder="학번 또는 이름" class="w-full p-3 border rounded-lg">
-                <input type="password" id="login-pw" placeholder="비밀번호 4자리" class="w-full p-3 border rounded-lg" maxlength="4">
-                <button onclick="login()" class="w-full bg-blue-600 text-white p-3 rounded-lg font-bold hover:bg-blue-700">로그인</button>
-                <!-- onclick을 추가하여 회원가입 창으로 넘어가게 수정 -->
-                <button onclick="showView('signup-view')" class="w-full bg-gray-200 text-gray-700 p-3 rounded-lg font-bold mt-2">회원가입</button>
-            </div>
+    <!-- 로그인 및 회원가입 (초기화면) -->
+    <div id="auth-view" class="view-section active-view min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md" id="login-box">
+            <h1 class="text-3xl font-bold text-center text-blue-600 mb-8">모바일 생활앱</h1>
+            <input type="text" id="login-id" placeholder="학번/아이디" class="w-full p-3 border rounded-lg mb-4">
+            <input type="password" id="login-pw" placeholder="비밀번호(4자리)" class="w-full p-3 border rounded-lg mb-4" maxlength="4">
+            <button onclick="login()" class="w-full bg-blue-600 text-white p-3 rounded-lg font-bold mb-2">로그인</button>
+            <button onclick="toggleAuth('signup')" class="w-full bg-gray-200 text-gray-700 p-3 rounded-lg font-bold">회원가입 하기</button>
         </div>
-    </div>
 
-    <!-- 1-5. 회원가입 화면 (새로 추가됨) -->
-    <div id="signup-view" class="hidden-view min-h-screen flex items-center justify-center p-4">
-        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md hidden" id="signup-box">
             <h2 class="text-2xl font-bold text-center text-blue-600 mb-6">회원가입</h2>
-            <div class="space-y-4">
-                <input type="text" id="signup-id" placeholder="학번 (예: 30101)" class="w-full p-3 border rounded-lg">
-                <input type="text" id="signup-name" placeholder="이름 (예: 홍길동)" class="w-full p-3 border rounded-lg">
-                <input type="password" id="signup-pw" placeholder="비밀번호 4자리" class="w-full p-3 border rounded-lg" maxlength="4">
-                
-                <!-- 학생인지 교사인지 선택 -->
-                <select id="signup-role" class="w-full p-3 border rounded-lg">
-                    <option value="student">학생 계정</option>
-                    <option value="teacher">교사 계정</option>
+            <input type="text" id="signup-id" placeholder="학번" class="w-full p-3 border rounded-lg mb-4">
+            <input type="text" id="signup-name" placeholder="이름" class="w-full p-3 border rounded-lg mb-4">
+            <input type="password" id="signup-pw" placeholder="비밀번호" class="w-full p-3 border rounded-lg mb-4" maxlength="4">
+            <select id="signup-role" class="w-full p-3 border rounded-lg mb-4">
+                <option value="student">학생</option>
+                <option value="teacher">교사(관리자)</option>
+            </select>
+            <button onclick="signup()" class="w-full bg-green-500 text-white p-3 rounded-lg font-bold mb-2">가입 완료</button>
+            <button onclick="toggleAuth('login')" class="w-full bg-gray-200 text-gray-700 p-3 rounded-lg font-bold">취소 (로그인으로)</button>
+        </div>
+    </div>
+
+    <!-- ==================== 학생용 모바일 뱅킹 앱 ==================== -->
+    <div id="student-view" class="view-section min-h-screen pb-20">
+        <header class="bg-blue-600 text-white p-4 flex justify-between items-center shadow-md">
+            <h2 class="text-xl font-bold"><span id="s-name"></span>님의 뱅크</h2>
+            <button onclick="logout()" class="text-sm border border-white px-2 py-1 rounded">로그아웃</button>
+        </header>
+
+        <!-- 탭 내용 -->
+        <div class="p-4" id="s-tab-home">
+            <h3 class="font-bold mb-2 text-gray-600">내 계좌 목록</h3>
+            <div id="s-accounts" class="space-y-3 mb-6"></div>
+            <h3 class="font-bold mb-2 text-gray-600">최근 이체 내역</h3>
+            <div id="s-txs" class="bg-white rounded-lg shadow p-3 text-sm space-y-2"></div>
+        </div>
+
+        <div class="p-4 hidden" id="s-tab-transfer">
+            <h3 class="font-bold mb-4 text-xl">계좌 이체</h3>
+            <div class="bg-white p-4 rounded-xl shadow space-y-4">
+                <select id="t-my-acc" class="w-full p-3 border rounded-lg"><option>내 출금 계좌 선택</option></select>
+                <select class="w-full p-3 border rounded-lg bg-gray-50"><option>문일은행</option></select>
+                <input type="text" id="t-target-acc" placeholder="받는분 계좌번호 (예: 123-456)" class="w-full p-3 border rounded-lg">
+                <input type="number" id="t-amount" placeholder="보낼 금액 (원)" class="w-full p-3 border rounded-lg">
+                <input type="text" id="t-memo" placeholder="내 통장에 표시할 메모" class="w-full p-3 border rounded-lg">
+                <button onclick="startTransfer()" class="w-full bg-blue-600 text-white p-3 rounded-lg font-bold">이체하기</button>
+            </div>
+        </div>
+
+        <div class="p-4 hidden" id="s-tab-products">
+            <h3 class="font-bold mb-4 text-xl">금융 상품 몰</h3>
+            <div id="s-product-list" class="space-y-4"></div>
+        </div>
+
+        <!-- 하단 네비게이션 -->
+        <div class="fixed bottom-0 w-full bg-white border-t flex">
+            <button onclick="switchTab('home')" class="flex-1 py-3 text-blue-600 font-bold border-r">홈/조회</button>
+            <button onclick="switchTab('transfer')" class="flex-1 py-3 text-gray-600 font-bold border-r">이체</button>
+            <button onclick="switchTab('products')" class="flex-1 py-3 text-gray-600 font-bold">상품가입</button>
+        </div>
+    </div>
+
+    <!-- ==================== 교사용 관리자 시스템 ==================== -->
+    <div id="teacher-view" class="view-section min-h-screen bg-gray-100">
+        <header class="bg-indigo-800 text-white p-4 flex justify-between items-center shadow-md">
+            <h2 class="text-xl font-bold">교사 통합 시스템</h2>
+            <button onclick="logout()" class="text-sm bg-indigo-600 px-3 py-1 rounded">로그아웃</button>
+        </header>
+
+        <div class="p-4 grid grid-cols-2 gap-4" id="t-menu">
+            <button onclick="openAdmin('bank')" class="bg-white p-6 rounded-xl shadow font-bold text-lg">🏦 상품 생성</button>
+            <button onclick="openAdmin('atm')" class="bg-white p-6 rounded-xl shadow font-bold text-lg border-2 border-green-500">🏧 ATM 기기</button>
+            <button onclick="openAdmin('kiosk')" class="bg-white p-6 rounded-xl shadow font-bold text-lg border-2 border-orange-500 col-span-2">🏪 매장 키오스크</button>
+        </div>
+
+        <!-- 교사: 상품 생성 화면 -->
+        <div id="t-bank-admin" class="p-4 hidden">
+            <button onclick="closeAdmin()" class="mb-4 text-indigo-600 font-bold">← 메뉴로 돌아가기</button>
+            <div class="bg-white p-4 rounded-xl shadow space-y-4">
+                <h3 class="font-bold text-lg">새 금융상품 만들기</h3>
+                <input type="text" id="p-name" placeholder="상품명 (예: 문일 든든 적금)" class="w-full p-2 border rounded">
+                <select id="p-type" class="w-full p-2 border rounded">
+                    <option value="적금">적금</option><option value="예금">예금</option><option value="급여">입출금(급여)</option>
                 </select>
+                <input type="text" id="p-rate" placeholder="이율 (예: 5.0%)" class="w-full p-2 border rounded">
+                <textarea id="p-term" placeholder="상품 약관 간단히 적기" class="w-full p-2 border rounded h-20"></textarea>
+                <button onclick="addBankProduct()" class="w-full bg-indigo-600 text-white p-3 rounded font-bold">상품 등록하기</button>
+            </div>
+        </div>
+
+        <!-- 교사: ATM 모드 화면 -->
+        <div id="t-atm-admin" class="p-4 hidden">
+            <button onclick="closeAdmin()" class="mb-4 text-indigo-600 font-bold">← 메뉴로 돌아가기</button>
+            <div class="bg-green-600 p-6 rounded-xl shadow text-white mb-4 text-center">
+                <h2 class="text-2xl font-bold">문일은행 ATM</h2>
+                <p class="text-sm mt-2">(선생님이 학생의 카드를 태그한 상황을 대체합니다)</p>
+            </div>
+            
+            <div class="bg-white p-4 rounded-xl shadow space-y-4">
+                <label class="font-bold text-sm text-gray-600">학생 선택 (NFC 대체):</label>
+                <select id="atm-student" class="w-full p-3 border rounded-lg" onchange="loadStudentAccForATM()"></select>
                 
-                <button onclick="registerUser()" class="w-full bg-green-500 text-white p-3 rounded-lg font-bold hover:bg-green-600">가입 완료하기</button>
-                <button onclick="showView('login-view')" class="w-full bg-gray-200 text-gray-700 p-3 rounded-lg font-bold mt-2">로그인 화면으로 돌아가기</button>
+                <select id="atm-acc" class="w-full p-3 border rounded-lg"><option>계좌를 선택하세요</option></select>
+                <input type="number" id="atm-amount" placeholder="금액 입력" class="w-full p-3 border rounded-lg text-xl">
+                
+                <div class="grid grid-cols-2 gap-2 mt-4">
+                    <button onclick="atmTask('입금')" class="bg-blue-500 text-white p-4 rounded-lg font-bold text-lg">현금 입금</button>
+                    <button onclick="atmTask('출금')" class="bg-red-500 text-white p-4 rounded-lg font-bold text-lg">현금 출금</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 교사: 키오스크 모드 (간단 POS) -->
+        <div id="t-kiosk-admin" class="p-4 hidden h-full">
+            <button onclick="closeAdmin()" class="mb-4 text-indigo-600 font-bold">← 영업 종료</button>
+            <div class="bg-orange-100 p-4 rounded-xl shadow text-center mb-4 border-2 border-orange-500">
+                <h2 class="text-2xl font-bold text-orange-800">문일 무인매장 키오스크</h2>
+            </div>
+            <div class="grid grid-cols-2 gap-2" id="kiosk-items">
+                <!-- 테스트용 하드코딩 상품들 (실제로는 시트에서 불러오도록 확장 가능) -->
+                <button onclick="addToCart('연필', 500)" class="bg-white p-4 rounded shadow font-bold">연필<br><span class="text-blue-500">500원</span></button>
+                <button onclick="addToCart('지우개', 300)" class="bg-white p-4 rounded shadow font-bold">지우개<br><span class="text-blue-500">300원</span></button>
+                <button onclick="addToCart('과자', 1500)" class="bg-white p-4 rounded shadow font-bold">과자<br><span class="text-blue-500">1,500원</span></button>
+                <button onclick="addToCart('음료수', 1200)" class="bg-white p-4 rounded shadow font-bold">음료수<br><span class="text-blue-500">1,200원</span></button>
+            </div>
+            <div class="mt-4 bg-white p-4 rounded-xl shadow">
+                <h3 class="font-bold">장바구니</h3>
+                <ul id="cart-list" class="text-sm mb-2 text-gray-600"></ul>
+                <div class="font-bold text-xl mb-4 border-t pt-2">총액: <span id="cart-total" class="text-red-500">0</span> 원</div>
+                <button onclick="alert('결제가 완료되었습니다!'); cart=[]; updateCart();" class="w-full bg-orange-500 text-white p-3 rounded font-bold">결제하기</button>
             </div>
         </div>
     </div>
 
-    <!-- 2. 학생용 메인 화면 -->
-    <div id="student-view" class="hidden-view min-h-screen bg-gray-100 p-4 pb-20">
-        <header class="bg-blue-600 text-white p-4 rounded-xl mb-4 shadow flex justify-between items-center">
-            <h2 class="text-xl font-bold"><span id="student-name"></span>님, 안녕하세요!</h2>
-            <button onclick="logout()" class="text-sm bg-blue-500 p-2 rounded">로그아웃</button>
-        </header>
-        
-        <div id="account-list" class="space-y-4"></div>
-
-        <div class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around p-3">
-            <button class="text-blue-600 font-bold flex flex-col items-center"><span class="text-xl">🏦</span>계좌조회</button>
-            <button class="text-gray-500 flex flex-col items-center"><span class="text-xl">💸</span>이체</button>
-            <button class="text-gray-500 flex flex-col items-center"><span class="text-xl">🛍️</span>상품가입</button>
+    <!-- ==================== 모달 창 모음 ==================== -->
+    
+    <!-- 1. 보이스피싱 경고 및 비밀번호 확인 모달 -->
+    <div id="modal-transfer" class="modal">
+        <div class="bg-white p-6 rounded-xl w-11/12 max-w-sm">
+            <h3 class="text-2xl font-bold text-red-600 text-center mb-2">🚨 잠깐! 보이스피싱 주의</h3>
+            <p class="text-sm text-gray-700 mb-4 text-center">
+                받는 분: <span id="modal-target-name" class="font-bold text-lg text-blue-600"></span><br>
+                정말 이 사람에게 송금하시겠습니까?<br>경찰, 검찰, 금감원은 절대 돈을 요구하지 않습니다.
+            </p>
+            <input type="password" id="modal-pw" placeholder="계좌 비밀번호(4자리)" class="w-full p-3 border rounded mb-4 text-center tracking-widest text-lg" maxlength="4">
+            <div class="flex gap-2">
+                <button onclick="document.getElementById('modal-transfer').classList.remove('active-modal')" class="flex-1 bg-gray-300 p-3 rounded font-bold">취소</button>
+                <button onclick="executeTransfer()" class="flex-1 bg-blue-600 text-white p-3 rounded font-bold">동의 및 이체</button>
+            </div>
         </div>
     </div>
 
-    <!-- 3. 교사용 메인 화면 -->
-    <div id="teacher-view" class="hidden-view min-h-screen bg-gray-100 p-4">
-        <header class="bg-indigo-700 text-white p-4 rounded-xl mb-4 shadow flex justify-between items-center">
-            <h2 class="text-xl font-bold">교사 관리 시스템</h2>
-            <button onclick="logout()" class="text-sm bg-indigo-500 p-2 rounded">로그아웃</button>
-        </header>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button class="bg-white p-6 rounded-xl shadow text-center hover:bg-indigo-50">
-                <div class="text-3xl mb-2">👨‍🎓</div><div class="font-bold">학생 관리</div>
-            </button>
-            <button class="bg-white p-6 rounded-xl shadow text-center hover:bg-indigo-50">
-                <div class="text-3xl mb-2">🏦</div><div class="font-bold">은행 상품 관리</div>
-            </button>
-            <button class="bg-white p-6 rounded-xl shadow text-center hover:bg-indigo-50 border-2 border-green-500">
-                <div class="text-3xl mb-2">🏧</div><div class="font-bold text-green-700">ATM 모드 실행</div>
-            </button>
-            <button class="bg-white p-6 rounded-xl shadow text-center hover:bg-indigo-50 border-2 border-orange-500">
-                <div class="text-3xl mb-2">🏪</div><div class="font-bold text-orange-700">키오스크 모드 실행</div>
-            </button>
+    <!-- 2. 약관 동의 모달 -->
+    <div id="modal-terms" class="modal">
+        <div class="bg-white p-6 rounded-xl w-11/12 max-w-sm">
+            <h3 class="text-xl font-bold mb-4">상품 가입 약관</h3>
+            <div id="modal-term-text" class="bg-gray-100 p-3 text-sm h-32 overflow-y-auto mb-4 rounded"></div>
+            <div class="flex gap-2">
+                <button onclick="document.getElementById('modal-terms').classList.remove('active-modal')" class="flex-1 bg-gray-300 p-2 rounded">취소</button>
+                <button onclick="executeJoinProduct()" class="flex-1 bg-green-500 text-white p-2 rounded font-bold">서명 및 가입</button>
+            </div>
         </div>
     </div>
 
+    <!-- ==================== 자바스크립트 ==================== -->
     <script>
-        // ★여기에 선생님의 새로운 웹앱 주소를 넣으세요★
+        // ★여기에 앱스 스크립트 웹앱 주소를 넣으세요★
         const API_URL = "https://script.google.com/macros/s/AKfycbybwxDZYjYdF2WpF5AY-fplHlNfUzoUeZkYphVDJA5Kw9W5qTFIYYq4QtjlKYNhM8bOrg/exec";
+        
+        let currentUser = null; 
+        let tempTransferData = {}; // 이체 진행 임시 데이터
+        let tempProductType = "";  // 가입 진행 임시 데이터
+        let cart = []; // 키오스크 장바구니
 
-        // 화면 전환 함수 (모든 뷰를 숨기고, 원하는 뷰만 켭니다)
-        function showView(viewId) {
-            const views = ['login-view', 'signup-view', 'student-view', 'teacher-view'];
-            views.forEach(v => {
-                const el = document.getElementById(v);
-                if(el) el.classList.add('hidden-view');
-            });
-            document.getElementById(viewId).classList.remove('hidden-view');
-        }
-
-        // 회원가입 함수
-        async function registerUser() {
-            const id = document.getElementById('signup-id').value;
-            const name = document.getElementById('signup-name').value;
-            const pw = document.getElementById('signup-pw').value;
-            const role = document.getElementById('signup-role').value;
-
-            if(!id || !name || !pw) { 
-                alert("학번, 이름, 비밀번호를 모두 입력해주세요."); 
-                return; 
-            }
-
+        // ---------------- 통신 도우미 ----------------
+        async function fetchApp(action, dataObj = {}) {
+            dataObj.action = action;
             try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ 
-                        action: 'signup', 
-                        id: id, 
-                        name: name, 
-                        password: pw, 
-                        role: role 
-                    })
-                });
-                const result = await response.json();
-
-                if (result.success) {
-                    alert("회원가입이 완료되었습니다! 로그인 창으로 이동합니다.");
-                    // 가입 창 초기화
-                    document.getElementById('signup-id').value = '';
-                    document.getElementById('signup-name').value = '';
-                    document.getElementById('signup-pw').value = '';
-                    showView('login-view');
-                } else {
-                    alert(result.message); // 중복 학번일 경우 에러 메시지 팝업
-                }
-            } catch (error) {
-                alert("서버 연결에 실패했습니다.");
+                const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(dataObj) });
+                return await res.json();
+            } catch(e) {
+                alert("통신 오류가 발생했습니다."); return {success: false};
             }
         }
 
-        // 로그인 함수
+        // ---------------- 로그인 / 회원가입 ----------------
+        function toggleAuth(type) {
+            document.getElementById('login-box').style.display = type === 'login' ? 'block' : 'none';
+            document.getElementById('signup-box').style.display = type === 'signup' ? 'block' : 'none';
+        }
+
+        async function signup() {
+            const data = {
+                id: document.getElementById('signup-id').value,
+                name: document.getElementById('signup-name').value,
+                password: document.getElementById('signup-pw').value,
+                role: document.getElementById('signup-role').value
+            };
+            if(!data.id || !data.name || !data.password) { alert("모두 입력해주세요."); return; }
+            const res = await fetchApp('signup', data);
+            alert(res.message);
+            if(res.success) toggleAuth('login');
+        }
+
         async function login() {
             const id = document.getElementById('login-id').value;
             const pw = document.getElementById('login-pw').value;
-
-            if(!id || !pw) { alert("아이디와 비밀번호를 입력해주세요."); return; }
-
-            try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'login', id: id, password: pw })
-                });
-                
-                const result = await response.json();
-
-                if (result.success) {
-                    if (result.role === 'teacher') {
-                        showView('teacher-view');
-                    } else {
-                        document.getElementById('student-name').innerText = result.name;
-                        showView('student-view');
-                        loadStudentAccounts(id); 
-                    }
-                } else {
-                    alert(result.message);
-                }
-            } catch (error) {
-                alert("서버 연결에 실패했습니다.");
-            }
-        }
-
-        // 학생 계좌 불러오기
-        async function loadStudentAccounts(studentId) {
-            const response = await fetch(API_URL, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'getAccounts', id: studentId })
-            });
-            const result = await response.json();
+            if(!id || !pw) return alert("입력해주세요.");
             
-            const listDiv = document.getElementById('account-list');
-            listDiv.innerHTML = ''; 
-
-            if(result.accounts && result.accounts.length > 0) {
-                result.accounts.forEach(acc => {
-                    listDiv.innerHTML += `
-                        <div class="bg-white p-5 rounded-xl shadow">
-                            <p class="text-sm text-gray-500">${acc.type} 계좌</p>
-                            <p class="text-lg font-bold tracking-wider">${acc.accountNum}</p>
-                            <p class="text-2xl text-blue-600 font-bold mt-2">${Number(acc.balance).toLocaleString()} 원</p>
-                        </div>
-                    `;
-                });
+            const res = await fetchApp('login', {id: id, password: pw});
+            if(res.success) {
+                currentUser = { id: res.id, name: res.name, role: res.role };
+                document.getElementById('auth-view').classList.remove('active-view');
+                if(res.role === 'teacher') {
+                    document.getElementById('teacher-view').classList.add('active-view');
+                    loadStudentsForATM(); // 교사 로그인 시 학생 목록 미리 불러오기
+                } else {
+                    document.getElementById('s-name').innerText = res.name;
+                    document.getElementById('student-view').classList.add('active-view');
+                    loadStudentDashboard();
+                }
             } else {
-                listDiv.innerHTML = `<p class="text-center text-gray-500 py-10">개설된 계좌가 없습니다.<br>상품가입 탭에서 계좌를 만들어보세요!</p>`;
+                alert(res.message);
             }
         }
 
-        // 로그아웃
-        function logout() {
-            document.getElementById('login-id').value = '';
-            document.getElementById('login-pw').value = '';
-            showView('login-view');
+        function logout() { location.reload(); } // 페이지 새로고침으로 깔끔하게 로그아웃
+
+        // ---------------- 학생 기능 ----------------
+        function switchTab(tab) {
+            ['home', 'transfer', 'products'].forEach(t => document.getElementById('s-tab-'+t).classList.add('hidden'));
+            document.getElementById('s-tab-'+tab).classList.remove('hidden');
+            if(tab === 'products') loadProducts();
+        }
+
+        async function loadStudentDashboard() {
+            const res = await fetchApp('getStudentData', {id: currentUser.id});
+            if(!res.success) return;
+            
+            // 계좌 목록 렌더링
+            const accDiv = document.getElementById('s-accounts');
+            const selectDiv = document.getElementById('t-my-acc');
+            accDiv.innerHTML = ''; selectDiv.innerHTML = '';
+
+            res.accounts.forEach(acc => {
+                accDiv.innerHTML += `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+                        <p class="text-xs text-gray-500">${acc.type} 계좌</p>
+                        <p class="font-bold text-gray-800">${acc.accountNum}</p>
+                        <p class="text-xl text-blue-600 font-extrabold mt-1 text-right">${Number(acc.balance).toLocaleString()} 원</p>
+                    </div>`;
+                selectDiv.innerHTML += `<option value="${acc.accountNum}">${acc.type} (${acc.accountNum}) - 잔액:${acc.balance}</option>`;
+            });
+            if(res.accounts.length === 0) accDiv.innerHTML = "<p>계좌가 없습니다. 상품가입 탭에서 개설하세요.</p>";
+
+            // 거래내역 렌더링
+            const txDiv = document.getElementById('s-txs');
+            txDiv.innerHTML = res.transactions.map(tx => 
+                `<div class="flex justify-between border-b pb-1"><span class="text-gray-500">${tx.date.split(' ')[0]} ${tx.type}</span> <span class="font-bold ${tx.type.includes('입금')?'text-red-500':''}">${tx.amount}원</span></div>`
+            ).join('') || "최근 내역이 없습니다.";
+        }
+
+        // 이체 1단계: 예금주 확인
+        async function startTransfer() {
+            tempTransferData = {
+                myAcc: document.getElementById('t-my-acc').value,
+                targetAcc: document.getElementById('t-target-acc').value,
+                amount: document.getElementById('t-amount').value,
+                memo: document.getElementById('t-memo').value
+            };
+            if(!tempTransferData.targetAcc || !tempTransferData.amount) return alert("정보를 모두 입력하세요.");
+            
+            const res = await fetchApp('checkName', {targetAcc: tempTransferData.targetAcc});
+            if(res.success) {
+                tempTransferData.targetName = res.targetName;
+                document.getElementById('modal-target-name').innerText = res.targetName;
+                document.getElementById('modal-pw').value = '';
+                document.getElementById('modal-transfer').classList.add('active-modal');
+            } else {
+                alert(res.message);
+            }
+        }
+
+        // 이체 2단계: 실제 이체
+        async function executeTransfer() {
+            const pw = document.getElementById('modal-pw').value;
+            if(!pw) return alert("비밀번호를 입력하세요.");
+            
+            const res = await fetchApp('transfer', {
+                id: currentUser.id, password: pw, ...tempTransferData
+            });
+            
+            alert(res.message);
+            if(res.success) {
+                document.getElementById('modal-transfer').classList.remove('active-modal');
+                document.getElementById('t-target-acc').value = '';
+                document.getElementById('t-amount').value = '';
+                switchTab('home');
+                loadStudentDashboard();
+            }
+        }
+
+        // 상품 가입
+        async function loadProducts() {
+            const res = await fetchApp('getProducts');
+            if(res.success) {
+                document.getElementById('s-product-list').innerHTML = res.products.map(p => `
+                    <div class="bg-white p-4 rounded-lg shadow">
+                        <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">${p.type}</span>
+                        <h4 class="font-bold text-lg mt-1">${p.name}</h4>
+                        <p class="text-sm text-red-500 font-bold mb-2">이율: ${p.rate}</p>
+                        <button onclick="openJoinModal('${p.type}', '${p.term}')" class="w-full bg-blue-50 text-blue-600 p-2 rounded font-bold border border-blue-200">가입하기</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function openJoinModal(type, term) {
+            tempProductType = type;
+            document.getElementById('modal-term-text').innerText = term || "특별한 약관 내용이 없습니다. 동의 후 서명(가입)합니다.";
+            document.getElementById('modal-terms').classList.add('active-modal');
+        }
+
+        async function executeJoinProduct() {
+            const res = await fetchApp('createAccount', {id: currentUser.id, type: tempProductType});
+            alert(res.message);
+            if(res.success) {
+                document.getElementById('modal-terms').classList.remove('active-modal');
+                switchTab('home');
+                loadStudentDashboard();
+            }
+        }
+
+        // ---------------- 교사 기능 ----------------
+        function openAdmin(type) {
+            document.getElementById('t-menu').style.display = 'none';
+            document.getElementById('t-bank-admin').style.display = type === 'bank' ? 'block' : 'none';
+            document.getElementById('t-atm-admin').style.display = type === 'atm' ? 'block' : 'none';
+            document.getElementById('t-kiosk-admin').style.display = type === 'kiosk' ? 'block' : 'none';
+        }
+        function closeAdmin() {
+            document.getElementById('t-menu').style.display = 'grid';
+            document.getElementById('t-bank-admin').style.display = 'none';
+            document.getElementById('t-atm-admin').style.display = 'none';
+            document.getElementById('t-kiosk-admin').style.display = 'none';
+        }
+
+        // 교사: 상품 추가
+        async function addBankProduct() {
+            const data = {
+                name: document.getElementById('p-name').value, type: document.getElementById('p-type').value,
+                rate: document.getElementById('p-rate').value, term: document.getElementById('p-term').value
+            };
+            const res = await fetchApp('addProduct', data);
+            alert(res.message);
+            if(res.success) { document.getElementById('p-name').value = ''; }
+        }
+
+        // 교사: ATM 모드
+        async function loadStudentsForATM() {
+            const res = await fetchApp('getAllStudents');
+            if(res.success) {
+                document.getElementById('atm-student').innerHTML = `<option value="">학생을 선택하세요</option>` + 
+                    res.students.map(s => `<option value="${s.id}">${s.name} (${s.id})</option>`).join('');
+            }
+        }
+        async function loadStudentAccForATM() {
+            const sId = document.getElementById('atm-student').value;
+            if(!sId) return;
+            const res = await fetchApp('getStudentData', {id: sId});
+            if(res.success) {
+                document.getElementById('atm-acc').innerHTML = res.accounts.map(a => 
+                    `<option value="${a.accountNum}">${a.type} [${a.accountNum}] - 잔액:${a.balance}원</option>`
+                ).join('');
+            }
+        }
+        async function atmTask(type) {
+            const acc = document.getElementById('atm-acc').value;
+            const amount = document.getElementById('atm-amount').value;
+            const sId = document.getElementById('atm-student').value;
+            if(!acc || !amount) return alert("금액을 입력하세요.");
+
+            let pw = "";
+            if(type === '출금') {
+                pw = prompt("학생의 비밀번호 4자리를 입력하세요 (보안)");
+                if(!pw) return;
+            }
+
+            const res = await fetchApp('atmTransaction', { accountNum: acc, amount: amount, type: type, studentId: sId, password: pw });
+            alert(res.message);
+            if(res.success) { document.getElementById('atm-amount').value = ''; loadStudentAccForATM(); }
+        }
+
+        // 교사: 키오스크 카트
+        function addToCart(name, price) {
+            cart.push({name, price}); updateCart();
+        }
+        function updateCart() {
+            document.getElementById('cart-list').innerHTML = cart.map(c => `<li>${c.name} - ${c.price}원</li>`).join('');
+            document.getElementById('cart-total').innerText = cart.reduce((sum, c) => sum + c.price, 0).toLocaleString();
         }
     </script>
 </body>
